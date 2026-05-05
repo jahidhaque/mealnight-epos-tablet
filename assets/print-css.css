@@ -1,0 +1,24 @@
+@media print {
+    body {
+        font-family: sans-serif; /* Use a simple, printer-friendly font */
+        font-size: 10pt;
+        color: black; /* Ensure black text */
+        margin: 0; /* Reset default margins */
+    }
+    .container {
+        width: 100%;
+        margin: 0;
+        padding: 5;
+    }
+
+    /* Target specific elements */
+    h1 {
+        font-size: 12pt;
+        font-weight: bold;
+    }
+
+    /* Hide elements you don't want printed */
+    .no-print {
+        display: none;
+    }
+}
