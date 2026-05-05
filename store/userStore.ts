@@ -2,25 +2,45 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+type StoredUser = {
+  id: string | null;
+  alias: string | null;
+  password: string | null;
+  name?: string | null;
+  takeaway?: string | null;
+  takeawayId?: number | null;
+  email?: string | null;
+  mobile?: string | null;
+  roles?: number | null;
+};
+
 type UserStore = {
   hasLoggedIn: boolean;
   reload: boolean;
   setReload: () => void;
-  user: {
-    id: string | null;
-    alias: string | null;
-    password: string | null;
-  } | null;
+  user: StoredUser | null;
   setAuth: () => void;
+  completeTwoFactor: () => void;
+  resetAuth: () => void;
+  setLoginChallenge: (payload: {
+    token: string;
+    user: Omit<StoredUser, "password">;
+    password: string;
+    account: unknown;
+    menu: unknown;
+    rabbitmq?: string | null;
+    uuid: string;
+  }) => void;
   token: string | null;
   uuid: string | null;
+  rabbitmq: string | null;
   hasNewOrder: boolean;
   setOrder: () => void;
   isConnectedWithOrderQueue: boolean;
   setOrderQueueConnection: () => void;
-  account: null | string | {};
-  menu: null | string | {};
-  printQueue: null | string | {};
+  account: any;
+  menu: any;
+  printQueue: any;
   issue:
     | null
     | string
@@ -55,23 +75,54 @@ export const useUserStore = create(
       },
       token: null,
       uuid: null,
+      rabbitmq: null,
       hasNewOrder: false,
       isConnectedWithOrderQueue: false,
-      setAuth: () => {
-        set((state) => {
-          return {
-            ...state,
-            hasLoggedIn: !state.hasLoggedIn,
-            token: state.token,
-            uuid: state.uuid,
-            user: {
-              id: state?.user?.id,
-              alias: state?.user?.id,
-              password: state?.user?.password,
-            },
-          };
-        });
-      },
+      setAuth: () => set({ hasLoggedIn: true }),
+      completeTwoFactor: () => set({ hasLoggedIn: true }),
+      resetAuth: () =>
+        set({
+          hasLoggedIn: false,
+          user: {
+            id: null,
+            alias: null,
+            password: null,
+          },
+          token: null,
+          uuid: null,
+          rabbitmq: null,
+          account: null,
+          menu: null,
+          printQueue: null,
+        }),
+      setLoginChallenge: ({
+        token,
+        user,
+        password,
+        account,
+        menu,
+        rabbitmq,
+        uuid,
+      }) =>
+        set({
+          hasLoggedIn: false,
+          token,
+          user: {
+            id: user.id,
+            alias: user.alias,
+            password,
+            name: user.name ?? null,
+            takeaway: user.takeaway ?? null,
+            takeawayId: user.takeawayId ?? null,
+            email: user.email ?? null,
+            mobile: user.mobile ?? null,
+            roles: user.roles ?? null,
+          },
+          account,
+          menu,
+          rabbitmq: rabbitmq ?? null,
+          uuid,
+        }),
       setOrder: () => {
         set((state) => {
           return {
@@ -101,13 +152,13 @@ export const useUserStore = create(
           };
         });
       },
-        printFontSize: "default",
-        setPrintFontSize: (size) => {
-            set((state) => ({
-                ...state,
-                printFontSize: size,
-            }));
-        },
+      printFontSize: "default",
+      setPrintFontSize: (size) => {
+        set((state) => ({
+          ...state,
+          printFontSize: size,
+        }));
+      },
     }),
     {
       name: "mn-chef",

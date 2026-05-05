@@ -70,16 +70,7 @@ export default function Profile() {
     : "";
 
   const onLogOut = () => {
-    store.menu = null;
-    store.account = null;
-    store.user = {
-      id: null,
-      alias: null,
-      password: null,
-    };
-    store.uuid = null;
-    store.token = null;
-    store.setAuth();
+    store.resetAuth();
     router.replace("/onboarding");
   };
 

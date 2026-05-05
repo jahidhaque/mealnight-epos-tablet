@@ -44,6 +44,7 @@ function LayoutInner() {
   // Narrow Zustand subscriptions
   const token = useUserStore((s) => s.token);
   const uuid = useUserStore((s) => s.uuid);
+  const hasLoggedIn = useUserStore((s) => s.hasLoggedIn);
   const account = useUserStore((s) => s.account?.[0]);
   const setReload = useUserStore((s) => s.setReload);
   const issue = useUserStore((s) => s.issue);
@@ -60,7 +61,7 @@ function LayoutInner() {
   const hasScheduleToday = !!account?.timetable_json?.[todayIdx];
   const isOpenNow = hasScheduleToday;
 
-  const shouldRedirect = !account;
+  const shouldRedirect = !hasLoggedIn || !account;
   const offDay = !!account && !hasScheduleToday;
 
   const notificationSound = require("@/assets/audio/notifications.mp3");
