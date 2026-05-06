@@ -20,6 +20,26 @@ function withQuery(
 }
 
 const JITTER = (ms: number) => Math.floor(ms * (0.75 + Math.random() * 0.5));
+const SERVER_GATEWAY_BACKOFF_MS = 2 * 60_000;
+
+function redactWsUrl(input: string | null) {
+  if (!input) return input;
+  try {
+    const u = new URL(input);
+    if (u.searchParams.has("token")) {
+      u.searchParams.set("token", "[redacted]");
+    }
+    return u.toString();
+  } catch {
+    return input.replace(/token=[^&]+/i, "token=[redacted]");
+  }
+}
+
+function isGatewayFailure(reason: string) {
+  return /502|503|504|bad gateway|service unavailable|gateway timeout/i.test(
+    reason,
+  );
+}
 
 async function probe(url: string, ms = 3000): Promise<boolean> {
   try {
@@ -105,8 +125,14 @@ export function useSmartSocket({
 
   // Controlled reconnect version
   const [wsVersion, setWsVersion] = useState(0);
+  const [lastClose, setLastClose] = useState<{
+    code: number;
+    reason: string;
+    at: number;
+  } | null>(null);
   const lastBumpAt = useRef(0);
   const reconnectReasonRef = useRef<string>("initial");
+  const serverBackoffUntilRef = useRef(0);
   const BUMP_COOLDOWN_MS = 30_000;
 
   const bumpVersion = useCallback((reason: string) => {
@@ -179,8 +205,13 @@ export function useSmartSocket({
     share: false,
     retryOnError: true,
     reconnectAttempts: Infinity,
-    reconnectInterval: (attempt) =>
-      JITTER(Math.min(30_000, 1000 * 2 ** attempt)),
+    reconnectInterval: (attempt) => {
+      const serverBackoffMs = serverBackoffUntilRef.current - Date.now();
+      if (serverBackoffMs > 0) {
+        return serverBackoffMs;
+      }
+      return JITTER(Math.min(30_000, 1000 * 2 ** attempt));
+    },
     shouldReconnect: () => enabled,
 
     onOpen: () => {
@@ -196,16 +227,32 @@ export function useSmartSocket({
       } catch {}
 
       console.log("✅ WebSocket connected:", {
-        url,
+        url: redactWsUrl(url),
         reason: reconnectReasonRef.current,
       });
+      setLastClose(null);
     },
 
     onClose: (e) => {
+      const reason = e.reason || "WebSocket closed before upgrade";
+      if (isGatewayFailure(reason)) {
+        serverBackoffUntilRef.current = Date.now() + SERVER_GATEWAY_BACKOFF_MS;
+      }
+
+      setLastClose({
+        code: e.code,
+        reason,
+        at: Date.now(),
+      });
+
       console.warn("🔌 WS closed", {
         code: e.code,
-        reason: e.reason,
+        reason,
         wasClean: e.wasClean,
+        nextRetryAfterMs: Math.max(
+          0,
+          serverBackoffUntilRef.current - Date.now(),
+        ),
       });
 
       if (pollOrdersWhenDown) {
@@ -216,7 +263,10 @@ export function useSmartSocket({
     },
 
     onError: (e) => {
-      console.warn("🛑 WS error", (e as any)?.message ?? e);
+      console.warn("🛑 WS error", {
+        message: (e as any)?.message ?? "WebSocket connection failed",
+        url: redactWsUrl(url),
+      });
     },
 
     onMessage: (event) => {
@@ -443,6 +493,7 @@ export function useSmartSocket({
     wsOpen,
     readyState,
     url,
+    lastClose,
     refreshSocket,
   };
 }

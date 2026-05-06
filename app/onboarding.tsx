@@ -8,9 +8,10 @@ import {
   Text,
   TextInput,
   TouchableWithoutFeedback,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { useUserStore } from "@/store/userStore";
@@ -20,6 +21,8 @@ import { config } from "@/config";
 import { theme } from "@/theme";
 
 export default function OnboardingScreen() {
+  const { width, height } = useWindowDimensions();
+  const scrollRef = useRef<ScrollView>(null);
   const store = useUserStore();
   const [step, setStep] = useState<"login" | "twoFactor">("login");
   const [id, setID] = useState("");
@@ -28,6 +31,34 @@ export default function OnboardingScreen() {
   const [otp, setOtp] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isLoading, setLoading] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const isLandscape = width > height;
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => {
+      setKeyboardOpen(true);
+    });
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardOpen(false);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToTop = () => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
+  };
+
+  const scrollToInput = (y: number) => {
+    setTimeout(() => {
+      scrollRef.current?.scrollTo({ y, animated: true });
+    }, 120);
+  };
 
   const handleSignIn = async () => {
     const trimmedId = id.trim();
@@ -117,38 +148,72 @@ export default function OnboardingScreen() {
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <KeyboardAvoidingView
           className="flex-1"
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={0}
         >
           <ScrollView
+            ref={scrollRef}
             className="flex-1"
+            automaticallyAdjustKeyboardInsets
             contentContainerStyle={{
               flexGrow: 1,
-              justifyContent: "center",
-              padding: 24,
+              justifyContent: keyboardOpen ? "flex-start" : "center",
+              padding: isLandscape ? 18 : 24,
+              paddingTop: keyboardOpen ? 16 : isLandscape ? 18 : 24,
+              paddingBottom: keyboardOpen ? 220 : isLandscape ? 48 : 72,
             }}
+            keyboardDismissMode="on-drag"
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <View className="self-center w-full max-w-xl">
-              <View className="mb-8">
+            <View
+              className="self-center w-full max-w-5xl"
+              style={{
+                flexDirection: isLandscape ? "row" : "column",
+                alignItems: isLandscape ? "center" : "stretch",
+                gap: isLandscape ? 28 : 0,
+              }}
+            >
+              <View
+                className={isLandscape ? "flex-1" : "mb-8"}
+                style={{
+                  maxWidth: isLandscape ? 420 : undefined,
+                  display: keyboardOpen && !isLandscape ? "none" : "flex",
+                }}
+              >
                 <View
                   className="w-14 h-14 rounded-2xl items-center justify-center mb-5"
                   style={{ backgroundColor: theme.colorOrange }}
                 >
                   <MaterialIcons name="tablet-android" size={30} color="#fff" />
                 </View>
-                <Text className="text-white text-4xl font-extrabold tracking-tight">
+                <Text
+                  className={`text-white font-extrabold tracking-tight ${
+                    isLandscape ? "text-3xl" : "text-4xl"
+                  }`}
+                >
                   Meal Night
                 </Text>
                 <Text className="text-stone-300 text-lg font-semibold mt-1">
                   EPOS Tablet
                 </Text>
-                <Text className="text-stone-400 text-sm mt-4 leading-6 max-w-md">
+                <Text
+                  className={`text-stone-400 text-sm leading-6 max-w-md ${
+                    isLandscape ? "mt-3" : "mt-4"
+                  }`}
+                >
                   Sign in with your takeaway tablet details. We will verify this
                   device before opening the dashboard.
                 </Text>
               </View>
 
-              <View className="rounded-3xl bg-white p-6 border border-stone-200 shadow-lg">
+              <View
+                className="rounded-3xl bg-white p-6 border border-stone-200 shadow-lg"
+                style={{
+                  flex: isLandscape ? 1 : undefined,
+                  maxWidth: isLandscape ? 520 : undefined,
+                }}
+              >
                 {step === "login" ? (
                   <>
                     <Text className="text-2xl font-bold text-stone-950">
@@ -167,6 +232,7 @@ export default function OnboardingScreen() {
                         <TextInput
                           value={id}
                           onChangeText={setID}
+                          onFocus={scrollToTop}
                           keyboardType="phone-pad"
                           autoCapitalize="none"
                           autoCorrect={false}
@@ -183,6 +249,7 @@ export default function OnboardingScreen() {
                         <TextInput
                           value={alias}
                           onChangeText={setAlias}
+                          onFocus={() => scrollToInput(isLandscape ? 80 : 160)}
                           autoCapitalize="none"
                           autoCorrect={false}
                           placeholder="t-10"
@@ -198,6 +265,7 @@ export default function OnboardingScreen() {
                         <TextInput
                           value={password}
                           onChangeText={setPassword}
+                          onFocus={() => scrollToInput(isLandscape ? 180 : 300)}
                           secureTextEntry
                           keyboardType="number-pad"
                           placeholder="Enter passcode"
@@ -265,6 +333,7 @@ export default function OnboardingScreen() {
                     <TextInput
                       value={otp}
                       onChangeText={setOtp}
+                      onFocus={() => scrollToInput(isLandscape ? 160 : 260)}
                       keyboardType="number-pad"
                       maxLength={8}
                       placeholder="000000"

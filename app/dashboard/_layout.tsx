@@ -218,13 +218,16 @@ function LayoutInner() {
     [token, uuid, isOpenNow, handleIncomingOrder, pollMissedOrders],
   );
 
-  const { hasInternet, backendOk, wsOpen, refreshSocket } =
+  const { hasInternet, backendOk, wsOpen, lastClose, refreshSocket } =
     useSmartSocket(socketOptions);
 
   // Banner text
   let bannerText: string | null = null;
   if (!hasInternet) {
     bannerText = "No Internet — trying to reconnect…";
+  } else if (!wsOpen && lastClose?.reason) {
+    bannerText =
+      "Live order connection unavailable — checking for orders every few seconds.";
   } else if (!wsOpen && backendOk === false) {
     bannerText = "Connecting to MealNight server…";
   }
